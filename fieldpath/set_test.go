@@ -1252,3 +1252,58 @@ func TestFilterByPattern(t *testing.T) {
 		})
 	}
 }
+
+func TestMergedWildcardMatchers(t *testing.T) {
+	input := NewSet(
+		MakePathOrDie("spec"),
+		MakePathOrDie("spec", "c1"),
+		MakePathOrDie("spec", "c1", "resources"),
+		MakePathOrDie("spec", "c1", "resizePolicy"),
+		MakePathOrDie("spec", "c1", "name"),
+	)
+	merged := MakePrefixMatcherOrDie("spec", MatchAnyPathElement(), "resources").
+		Merge(MakePrefixMatcherOrDie("spec", MatchAnyPathElement(), "resizePolicy"))
+	expect := NewSet(
+		MakePathOrDie("spec"),
+		MakePathOrDie("spec", "c1"),
+		MakePathOrDie("spec", "c1", "resources"),
+		MakePathOrDie("spec", "c1", "resizePolicy"),
+	)
+	got := input.FilterIncludeMatches(merged)
+	if !got.Equals(expect) {
+		t.Errorf("Expected:\n%v\n\nbut got:\n%v", expect, got)
+	}
+}
+
+func TestPathElementMatcherEqualsAndCompare(t *testing.T) {
+	field := func(name string) fieldpath.PathElementMatcher {
+		return fieldpath.PathElementMatcher{PathElement: PathElement{FieldName: &name}}
+	}
+	wildcard := MatchAnyPathElement()
+	testCases := []struct {
+		name    string
+		a, b    fieldpath.PathElementMatcher
+		equals  bool
+		compare int
+	}{
+		{"wildcard and wildcard", wildcard, wildcard, true, 0},
+		{"wildcard and non-wildcard", wildcard, field("a"), false, -1},
+		{"non-wildcard and wildcard", field("a"), wildcard, false, 1},
+		{"equal non-wildcards", field("a"), field("a"), true, 0},
+		{"smaller and larger non-wildcards", field("a"), field("b"), false, -1},
+		{"larger and smaller non-wildcards", field("b"), field("a"), false, 1},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.a.Equals(tc.b); got != tc.equals {
+				t.Errorf("Equals: expected %v, got %v", tc.equals, got)
+			}
+			if got := tc.a.Compare(tc.b); got != tc.compare {
+				t.Errorf("Compare: expected %v, got %v", tc.compare, got)
+			}
+			if got := tc.a.Less(tc.b); got != (tc.compare < 0) {
+				t.Errorf("Less: expected %v, got %v", tc.compare < 0, got)
+			}
+		})
+	}
+}
