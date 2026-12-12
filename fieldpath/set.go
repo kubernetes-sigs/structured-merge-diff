@@ -299,21 +299,23 @@ type PathElementMatcher struct {
 	PathElement
 }
 
+// Equals returns true if both matchers are wildcards, or neither is and
+// their PathElements are equal.
 func (p PathElementMatcher) Equals(p2 PathElementMatcher) bool {
-	return p.Wildcard != p2.Wildcard && p.PathElement.Equals(p2.PathElement)
+	return p.Wildcard == p2.Wildcard && (p.Wildcard || p.PathElement.Equals(p2.PathElement))
 }
 
+// Less returns true if Compare(p2) is negative. Wildcards sort before all
+// other matchers.
 func (p PathElementMatcher) Less(p2 PathElementMatcher) bool {
-	if p.Wildcard && !p2.Wildcard {
-		return true
-	} else if p2.Wildcard {
-		return false
-	}
-	return p.PathElement.Less(p2.PathElement)
+	return p.Compare(p2) < 0
 }
 
+// Compare orders matchers with wildcards first. Two wildcards compare as equal.
 func (p PathElementMatcher) Compare(p2 PathElementMatcher) int {
-	if p.Wildcard && !p2.Wildcard {
+	if p.Wildcard && p2.Wildcard {
+		return 0
+	} else if p.Wildcard {
 		return -1
 	} else if p2.Wildcard {
 		return 1
